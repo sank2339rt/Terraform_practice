@@ -3,27 +3,36 @@ resource "aws_instance" "example" {
   instance_type          = "t3.micro"
   vpc_security_group_ids = [aws_security_group.allow_tls.id]
 
-  provisioner "local-exec" {
-    command = "exit 1"
-    on_failure = continue
-  }
-  
-   provisioner "local-exec" {
-    command = "echo script-2"
-    on_failure = continue
-  }
-
- provisioner "local-exec" {
- when = destroy
-    command = "echo > inventory.ini"
-    on_failure = continue
-  
-  }
-
-
   tags = {
     Name    = "terraform-state-demo"
     Project = "roboshop"
+  }
+
+  provisioner "local-exec" {
+    when       = destroy
+    command    = "echo > inventory.ini"
+    on_failure = continue
+  }
+
+  connection {
+    type        = "ssh"
+    user        = "ec2-user"
+    private_key = file("~/.ssh/id_rsa")
+    host        = self.public_ip
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "sudo dnf install nginx -y",
+      "sudo systemctl start nginx"
+    ]
+  }
+
+  provisioner "remote-exec" {
+    when = destroy
+    inline = [
+      "sudo systemctl stop nginx"
+    ]
   }
 }
 
